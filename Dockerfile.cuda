@@ -1,0 +1,60 @@
+# Builds on top of the existing vio-vio image.
+# Only adds: CUDA compiler, rtabmap built from source with CUDA, rtabmap_ros.
+# Everything else (ROS, RealSense, IMU tools, Python deps) is already there.
+
+FROM vio-vio
+
+ARG RTABMAP_VERSION=0.21.13
+ARG CUDA_ARCH_BIN="6.1;7.5;8.6;8.9"
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# NVIDIA apt repo
+RUN apt-get update && apt-get install -y --no-install-recommends wget gnupg2 && \
+    wget -qO /tmp/cuda-keyring.deb \
+      https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2004/x86_64/cuda-keyring_1.1-1_all.deb && \
+    dpkg -i /tmp/cuda-keyring.deb && rm /tmp/cuda-keyring.deb && \
+    rm -rf /var/lib/apt/lists/*
+
+# CUDA compiler + cuDNN dev headers + rtabmap build deps
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      cuda-compiler-11-8 \
+      cuda-cudart-dev-11-8 \
+      libcudnn8-dev \
+      git cmake build-essential \
+      libsqlite3-dev libpcl-dev libproj-dev \
+      libboost-all-dev libyaml-cpp-dev \
+      libopencv-dev libopencv-contrib-dev \
+      libgtsam-dev libg2o-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV PATH="/usr/local/cuda-11.8/bin:${PATH}"
+ENV LD_LIBRARY_PATH="/usr/local/cuda-11.8/lib64:${LD_LIBRARY_PATH}"
+ENV NVIDIA_VISIBLE_DEVICES=all
+ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility
+
+# Build rtabmap core with CUDA (replaces the apt-installed version)
+RUN git clone --depth=1 --branch ${RTABMAP_VERSION} \
+      https://github.com/introlab/rtabmap.git /opt/rtabmap_src && \
+    . /opt/ros/noetic/setup.sh && \
+    mkdir /opt/rtabmap_src/build && cd /opt/rtabmap_src/build && \
+    cmake .. \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/usr/local \
+      -DWITH_CUDA=ON \
+      -DCUDA_ARCH_BIN="${CUDA_ARCH_BIN}" \
+      -DWITH_G2O=ON \
+      -DWITH_GTSAM=ON && \
+    make -j$(nproc) && make install && \
+    rm -rf /opt/rtabmap_src
+
+# Build rtabmap_ros catkin workspace (links against the CUDA rtabmap above)
+RUN mkdir -p /catkin_ws/src && \
+    git clone --depth=1 --branch ${RTABMAP_VERSION} \
+      https://github.com/introlab/rtabmap_ros.git /catkin_ws/src/rtabmap_ros && \
+    . /opt/ros/noetic/setup.sh && \
+    cd /catkin_ws && \
+    catkin_make -DCMAKE_BUILD_TYPE=Release -DWITH_CUDA=ON -j$(nproc) && \
+    find /catkin_ws/devel/lib -type f -exec chmod +x {} \; 2>/dev/null || true
+
+RUN echo "source /catkin_ws/devel/setup.bash" >> /root/.bashrc

@@ -1,0 +1,100 @@
+# ═══════════════════════════════════════════════════════════════════════
+# robot_localization EKF — indoor VIO fusion
+# Fuses:
+#   odom0  → /rtabmap/odom   (RTAB-Map visual odometry, 30 Hz)
+#   imu0   → /imu/data       (SBG fused IMU: orientation + accel + gyro, 25 Hz)
+#
+# Output: /odometry/filtered  — smooth 6-DOF pose
+#
+# Design choice: publish_tf: false
+#   RTAB-Map owns the odom→camera_link TF tree (needed for visual pipeline).
+#   We expose the fused pose only as a topic to avoid TF conflicts.
+# ═══════════════════════════════════════════════════════════════════════
+
+frequency:        30       # EKF update rate (Hz)
+sensor_timeout:   0.5      # seconds before a missing sensor triggers a warning
+two_d_mode:       false    # full 6-DOF (not ground-constrained)
+
+map_frame:        map
+odom_frame:       odom
+base_link_frame:  base_link
+world_frame:      odom     # local odometry mode (no GPS absolute reference indoors)
+
+# Do NOT publish TF — rtabmap publishes odom→camera_link and map→odom.
+# We only need the filtered odometry topic for the trajectory node + display.
+publish_tf:       false
+
+# ── Sensor 0: RTAB-Map visual odometry ─────────────────────────────────
+odom0: /rtabmap/odom
+
+# Config vector: [x, y, z, roll, pitch, yaw, vx, vy, vz, vroll, vpitch, vyaw, ax, ay, az]
+# true  = use this measurement from the sensor
+# false = ignore this measurement from the sensor
+odom0_config: [true,  true,  true,    # x, y, z          — visual position
+               true,  true,  true,    # roll, pitch, yaw  — visual orientation
+               true,  true,  true,    # vx, vy, vz        — visual velocity
+               false, false, false,   # vroll, vpitch, vyaw — let IMU handle rotation rate
+               false, false, false]   # ax, ay, az         — not provided by VO
+
+odom0_queue_size:    5
+odom0_nodelay:       false
+odom0_differential:  false   # use absolute pose (not delta)
+odom0_relative:      false
+
+# ── Sensor 1: SBG IMU (fused output from rossing container) ────────────
+imu0: /imu/data
+
+# SBG EKF provides:
+#   orientation   (roll/pitch/yaw) — high quality, trust fully
+#   angular_velocity               — high quality
+#   linear_acceleration            — used for dead reckoning between VO frames
+imu0_config: [false, false, false,   # x, y, z          — never integrate IMU position
+              true,  true,  true,    # roll, pitch, yaw  — SBG attitude is gold standard
+              false, false, false,   # vx, vy, vz
+              true,  true,  true,    # vroll, vpitch, vyaw — angular velocity
+              true,  true,  true]    # ax, ay, az          — linear acceleration
+
+imu0_queue_size:     10
+imu0_nodelay:        false
+imu0_differential:   false
+imu0_relative:       false
+# SBG /imu/data already has gravity removed by the SBG EKF
+imu0_remove_gravitational_acceleration: true
+
+# ── Process noise covariance ────────────────────────────────────────────
+# 15×15 diagonal matrix (flattened row-major).
+# Higher diagonal value = model trusts sensors more for that state.
+# Tuned for walking-speed indoor robot / hand-held device.
+process_noise_covariance: [0.05, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+                           0,    0.05, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+                           0,    0,    0.06, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+                           0,    0,    0,    0.03, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+                           0,    0,    0,    0,    0.03, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+                           0,    0,    0,    0,    0,    0.06, 0,    0,    0,    0,    0,    0,    0,    0,    0,
+                           0,    0,    0,    0,    0,    0,    0.025,0,    0,    0,    0,    0,    0,    0,    0,
+                           0,    0,    0,    0,    0,    0,    0,    0.025,0,    0,    0,    0,    0,    0,    0,
+                           0,    0,    0,    0,    0,    0,    0,    0,    0.04, 0,    0,    0,    0,    0,    0,
+                           0,    0,    0,    0,    0,    0,    0,    0,    0,    0.01, 0,    0,    0,    0,    0,
+                           0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0.01, 0,    0,    0,    0,
+                           0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0.02, 0,    0,    0,
+                           0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0.01, 0,    0,
+                           0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0.01, 0,
+                           0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0.015]
+
+# ── Initial estimate covariance ─────────────────────────────────────────
+# High values = uncertain at startup (lets sensors establish state quickly)
+initial_estimate_covariance: [1e-9, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+                               0,    1e-9, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+                               0,    0,    1e-9, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+                               0,    0,    0,    1e-9, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+                               0,    0,    0,    0,    1e-9, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+                               0,    0,    0,    0,    0,    1e-9, 0,    0,    0,    0,    0,    0,    0,    0,    0,
+                               0,    0,    0,    0,    0,    0,    1e-9, 0,    0,    0,    0,    0,    0,    0,    0,
+                               0,    0,    0,    0,    0,    0,    0,    1e-9, 0,    0,    0,    0,    0,    0,    0,
+                               0,    0,    0,    0,    0,    0,    0,    0,    1e-9, 0,    0,    0,    0,    0,    0,
+                               0,    0,    0,    0,    0,    0,    0,    0,    0,    1e-9, 0,    0,    0,    0,    0,
+                               0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    1e-9, 0,    0,    0,    0,
+                               0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    1e-9, 0,    0,    0,
+                               0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    1e-9, 0,    0,
+                               0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    1e-9, 0,
+                               0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    1e-9]

@@ -1,0 +1,228 @@
+Panels:
+  - Class: rviz/Displays
+    Name: Displays
+    Property Tree Widget:
+      Expanded:
+        - /Global Options1
+        - /PointCloud21
+        - /PointCloud22
+        - /Path1
+        - /Odometry1
+      Splitter Ratio: 0.5
+    Tree Height: 600
+  - Class: rviz/Views
+    Expanded:
+      - /Current View1
+    Name: Views
+    Splitter Ratio: 0.5
+  - Class: rviz/Time
+    Experimental: false
+    Name: Time
+    SyncMode: 0
+    SyncSource: PointCloud2
+
+Visualization Manager:
+  Class: ""
+  Displays:
+
+    # ── Ground grid ──────────────────────────────────────────────────────
+    - Alpha: 0.4
+      Cell Size: 0.5
+      Class: rviz/Grid
+      Color: 130; 130; 130
+      Enabled: true
+      Line Style:
+        Line Width: 0.03
+        Value: Lines
+      Name: Grid
+      Normal Cell Count: 0
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0
+      Plane: XY
+      Plane Cell Count: 20
+      Reference Frame: <Fixed Frame>
+      Value: true
+
+    # ── TF coordinate frames ─────────────────────────────────────────────
+    - Class: rviz/TF
+      Enabled: true
+      Frame Timeout: 15
+      Frames:
+        All Enabled: true
+      Marker Scale: 0.3
+      Name: TF Frames
+      Show Arrows: true
+      Show Axes: true
+      Show Names: true
+      Update Interval: 0
+      Value: true
+
+    # ── RealSense live depth point cloud (coloured by RGB) ───────────────
+    - Alpha: 1.0
+      Autocompute Intensity Bounds: true
+      Autocompute Value Bounds:
+        Max Value: 10
+        Min Value: -10
+        Value: true
+      Axis: Z
+      Channel Name: rgb
+      Class: rviz/PointCloud2
+      Color: 255; 255; 255
+      Color Transformer: RGB8
+      Decay Time: 0.1
+      Enabled: true
+      Name: RealSense Live Cloud
+      Position Transformer: XYZ
+      Queue Size: 5
+      Selectable: true
+      Size (Pixels): 2
+      Size (m): 0.01
+      Style: Points
+      Topic: /camera/depth/color/points
+      Unreliable: false
+      Use Fixed Frame: false
+      Use rainbow: false
+      Value: true
+
+    # ── RTAB-Map accumulated map cloud ───────────────────────────────────
+    - Alpha: 0.8
+      Autocompute Intensity Bounds: true
+      Autocompute Value Bounds:
+        Max Value: 10
+        Min Value: -10
+        Value: true
+      Axis: Z
+      Channel Name: rgb
+      Class: rviz/PointCloud2
+      Color: 255; 255; 255
+      Color Transformer: RGB8
+      Decay Time: 0
+      Enabled: true
+      Name: RTAB-Map World Cloud
+      Position Transformer: XYZ
+      Queue Size: 2
+      Selectable: true
+      Size (Pixels): 1
+      Size (m): 0.01
+      Style: Points
+      Topic: /rtabmap/cloud_map
+      Unreliable: false
+      Use Fixed Frame: false
+      Use rainbow: false
+      Value: true
+
+    # ── Fused trajectory path (/vio/path published by vio_trajectory.py) ─
+    - Alpha: 1.0
+      Buffer Length: 1
+      Class: rviz/Path
+      Color: 0; 230; 80
+      Enabled: true
+      Head Diameter: 0.15
+      Head Length: 0.1
+      Length: 0.15
+      Line Style: Lines
+      Line Width: 0.04
+      Name: VIO Trajectory
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0
+      Pose Color: 255; 100; 255
+      Pose Style: None
+      Queue Size: 5
+      Radius: 0.03
+      Shaft Diameter: 0.05
+      Shaft Length: 0.1
+      Topic: /vio/path
+      Unreliable: false
+      Value: true
+
+    # ── Current fused pose arrow (/odometry/filtered) ────────────────────
+    - Alpha: 1.0
+      Axes Length: 0.4
+      Axes Radius: 0.02
+      Class: rviz/Odometry
+      Color: 255; 40; 0
+      Enabled: true
+      Keep: 200
+      Name: Filtered Pose
+      Angle Tolerance: 0.1
+      Position Tolerance: 0.05
+      Queue Size: 10
+      Shape:
+        Alpha: 0.7
+        Color: 255; 40; 0
+        Head Diameter: 0.25
+        Head Length: 0.1
+        Shaft Diameter: 0.08
+        Shaft Length: 0.2
+        Value: Arrow
+      Topic: /odometry/filtered
+      Unreliable: false
+      Value: true
+
+    # ── RGB camera image feed (inset panel) ──────────────────────────────
+    - Class: rviz/Image
+      Enabled: true
+      Image Topic: /camera/color/image_raw
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Name: RGB Camera Feed
+      Normalize Range: true
+      Queue Size: 2
+      Transport Hint: raw
+      Unreliable: false
+      Value: true
+
+  Enabled: true
+
+  Global Options:
+    Background Color: 30; 30; 30
+    Default Light: true
+    Fixed Frame: map
+    Frame Rate: 30
+
+  Name: root
+
+  Tools:
+    - Class: rviz/Interact
+      Hide Inactive: false
+    - Class: rviz/MoveCamera
+    - Class: rviz/Select
+    - Class: rviz/FocusCamera
+    - Class: rviz/Measure
+
+  Value: true
+
+  Views:
+    Current:
+      Class: rviz/Orbit
+      Distance: 8.0
+      Enable Stereo Rendering:
+        Value: false
+      Focal Point:
+        X: 0
+        Y: 0
+        Z: 0
+      Focal Shape Fixed Size: true
+      Focal Shape Size: 0.05
+      Invert Z Axis: false
+      Name: Current View
+      Near Clip Distance: 0.01
+      Pitch: 0.6
+      Target Frame: map
+      Yaw: 0.78
+    Saved: ~
+
+Window Geometry:
+  Height: 960
+  Width: 1600
+  X: 0
+  Y: 30
+  Displays:
+    collapsed: false
+  Views:
+    collapsed: false

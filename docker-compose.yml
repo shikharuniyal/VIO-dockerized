@@ -1,0 +1,32 @@
+version: "3.8"
+services:
+  vio:
+    build: .
+    container_name: vio
+    network_mode: host
+    privileged: true
+    stdin_open: true
+    tty: true
+
+    environment:
+      - DISPLAY=${DISPLAY}
+      - ROS_MASTER_URI=http://localhost:11311
+      - ROS_HOSTNAME=localhost
+      # NVIDIA runtime env — needed for CUDA inside container
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - ./app:/app
+
+    devices:
+      - /dev/bus/usb:/dev/bus/usb

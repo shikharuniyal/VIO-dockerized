@@ -1,0 +1,67 @@
+<launch>
+
+  <!-- ══════════════════════════════════════════════════════
+       Intel RealSense D435i — RGB-D + built-in IMU (always on)
+
+       The D435i built-in BMI055 is ALWAYS enabled because rgbd_odometry
+       uses it for tight coupling regardless of the high-level imu_source
+       selection. /camera/imu is published at 200 Hz via linear_interpolation
+       fusion of the separate gyro + accel streams.
+
+       imu_source arg is accepted but only kept for API compatibility
+       (vio_full.launch passes it through). It no longer gates IMU streams.
+
+       Visual topics published:
+         /camera/color/image_raw
+         /camera/color/camera_info
+         /camera/aligned_depth_to_color/image_raw
+         /camera/depth/color/points
+         /camera/imu   (sensor_msgs/Imu, always)
+  ══════════════════════════════════════════════════════ -->
+
+  <arg name="imu_source" default="sbg"/>  <!-- accepted, not used to gate IMU -->
+
+  <include file="$(find realsense2_camera)/launch/rs_camera.launch">
+
+    <arg name="camera"           value="camera"/>
+    <arg name="tf_prefix"        value="camera"/>
+
+    <!-- Colour stream — 60 fps halves inter-frame displacement at speed -->
+    <arg name="enable_color"     value="true"/>
+    <arg name="color_width"      value="640"/>
+    <arg name="color_height"     value="480"/>
+    <arg name="color_fps"        value="60"/>
+
+    <!-- Depth stream — must match colour fps for aligned_depth sync -->
+    <arg name="enable_depth"     value="true"/>
+    <arg name="depth_width"      value="640"/>
+    <arg name="depth_height"     value="480"/>
+    <arg name="depth_fps"        value="60"/>
+
+    <!-- Align depth to colour frame — critical for RGB-D odometry -->
+    <arg name="align_depth"      value="true"/>
+
+    <!-- Infrared not needed in RGB-D mode -->
+    <arg name="enable_infra1"    value="false"/>
+    <arg name="enable_infra2"    value="false"/>
+
+    <!-- Built-in IMU: ALWAYS ON for tight coupling with rgbd_odometry -->
+    <arg name="enable_gyro"      value="true"/>
+    <arg name="enable_accel"     value="true"/>
+    <!-- linear_interpolation fuses gyro+accel into /camera/imu (sensor_msgs/Imu) -->
+    <arg name="unite_imu_method" value="linear_interpolation"/>
+
+    <!-- Pointcloud for RViz -->
+    <arg name="enable_pointcloud"          value="true"/>
+    <arg name="pointcloud_texture_stream"  value="RS2_STREAM_COLOR"/>
+
+    <!-- Spatial + temporal filters improve indoor depth quality -->
+    <arg name="filters"          value="spatial,temporal"/>
+
+    <!-- Do NOT reset — reset causes USB re-enumeration which breaks
+         the device binding inside Docker Desktop on Windows -->
+    <arg name="initial_reset"    value="false"/>
+
+  </include>
+
+</launch>

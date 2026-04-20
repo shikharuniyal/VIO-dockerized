@@ -1,0 +1,77 @@
+<launch>
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       VIO FULL LAUNCH — tight-coupling Visual-Inertial Odometry
+       ═══════════════════════════════════════════════════════════════════
+
+       Architecture (two-stage pipeline, no EKF):
+         Stage 1 — rgbd_odometry (rtabmap_odom):
+           D435i RGB + aligned depth + D435i IMU (tight coupling)
+           → /rtabmap/odom  (30 Hz, IMU-constrained)
+         Stage 2 — rtabmap SLAM (rtabmap_slam):
+           Loop closure corrects global drift
+           → TF map → odom  (applied automatically)
+
+       IMU SOURCE SWITCH
+       ─────────────────
+       imu_source:=sbg        → D435i IMU handles tight coupling (always)
+                                 SBG /imu/data is consumed by the rossing
+                                 container only — NOT fed into this pipeline.
+       imu_source:=realsense  → same tight coupling, D435i IMU only.
+                                 (The switch now only controls whether the
+                                  D435i gyro/accel streams are enabled via
+                                  realsense.launch — for sbg mode they are
+                                  still enabled so rgbd_odometry always has
+                                  a camera-sync'd IMU source.)
+
+       NOTE: robot_localization / EKF has been removed.
+             Tight coupling inside rtabmap replaces it.
+
+       Examples:
+         roslaunch /app/launch/vio_full.launch
+         roslaunch /app/launch/vio_full.launch imu_source:=sbg
+         roslaunch /app/launch/vio_full.launch imu_source:=realsense
+
+       Prerequisites:
+         sbg mode       — rossing container running (roscore + sbg_device)
+         realsense mode — only this container (fully self-contained)
+  -->
+
+  <arg name="imu_source" default="sbg"
+       doc="'sbg' or 'realsense' — controls D435i IMU stream enable"/>
+
+  <!-- 1 ── RealSense D435i driver
+       Force imu_source:=realsense so realsense.launch always enables the
+       built-in gyro/accel — rgbd_odometry needs /camera/imu regardless of
+       which IMU the user considers "primary".
+  -->
+  <include file="/app/launch/realsense.launch">
+    <arg name="imu_source" value="realsense"/>
+  </include>
+
+  <!-- 2 ── Static TF publishers
+       Edit xyz (metres) rpy (radians) to match physical mounting.
+       Current assumption: camera and base are co-located (identity).
+  -->
+  <node pkg="tf2_ros" type="static_transform_publisher"
+        name="camera_to_base"
+        args="0 0 0  0 0 0  base_link camera_link"/>
+
+  <!-- SBG frame — only needed when using SBG (for rossing-side TF consumers) -->
+  <node pkg="tf2_ros" type="static_transform_publisher"
+        name="imu_to_base"
+        args="0 0 0  0 0 0  base_link imu_link_ned"
+        if="$(eval arg('imu_source') == 'sbg')"/>
+
+  <!-- 3 ── RTAB-Map: tight-coupling VIO (rgbd_odometry + rtabmap SLAM) -->
+  <include file="/app/launch/rtabmap.launch">
+    <arg name="imu_source" value="$(arg imu_source)"/>
+  </include>
+
+  <!-- 4 ── RViz (needs X11 — see how-to-use.md for Windows VcXsrv setup)
+  <node name="rviz" pkg="rviz" type="rviz" output="log"
+        args="-d /app/config/rviz_vio.rviz"
+        required="false"/>
+  -->
+
+</launch>

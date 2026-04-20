@@ -1,0 +1,68 @@
+# ═══════════════════════════════════════════════════════════════════════
+# RTAB-Map — D435i, indoor, fast-motion robot
+# ═══════════════════════════════════════════════════════════════════════
+
+# ── GPU acceleration ──────────────────────────────────────────────────────
+# rtabmap is built from source with -DWITH_CUDA=ON so this is effective.
+GPGPU/Cuda:            "1"
+
+# ── Visual feature detection ──────────────────────────────────────────────
+# ORB (type 9) handles motion blur better than GFTT/BRIEF at high speed:
+#   - rotation-invariant descriptor survives camera roll during fast turns
+#   - binary descriptor keeps matching fast
+Vis/FeatureType:       "9"     # ORB — rotation invariant, blur tolerant
+Vis/MaxFeatures:       "1000"  # more features → more survive fast motion
+Vis/MinInliers:        "8"     # was 12 — fewer needed so tracking holds on
+Vis/EstimationType:    "1"     # PnP with depth
+Vis/PnPFlags:          "0"     # ITERATIVE
+Vis/PnPReprojError:    "3.0"   # slightly looser — fast motion adds reprojection noise
+
+# ── Optical flow window ───────────────────────────────────────────────────
+# At 60fps a fast robot moves ~half the pixels vs 30fps, but still needs
+# a wide search window for any residual large displacement.
+Vis/CorFlowWinSize:    "32"    # was 16 — 2× larger search window
+Vis/CorNNType:         "1"     # k-NN
+
+# ── Depth filtering ───────────────────────────────────────────────────────
+Kp/MaxDepth:           "4.0"
+Kp/MinDepth:           "0.3"
+
+# ── Registration ──────────────────────────────────────────────────────────
+Reg/Strategy:          "0"     # visual only
+Reg/Force3DoF:         "false"
+
+# ── Odometry ─────────────────────────────────────────────────────────────
+Odom/Strategy:         "0"     # F2M — robust in feature-poor areas
+Odom/GuessMotion:      "true"  # IMU pre-integration feeds motion prior (critical at speed)
+Odom/ResetCountdown:   "15"    # was 5 — more chances before reset on fast motion
+Odom/Holonomic:        "true"
+Odom/FlowWinSize:      "32"    # optical-flow search window (matches Vis/CorFlowWinSize)
+Odom/FlowIterations:   "30"    # more iterations for large-displacement tracking
+
+# ── IMU noise (D435i BMI055) ─────────────────────────────────────────────
+IMU/GyrNoise:          "0.004"
+IMU/AccNoise:          "0.04"
+IMU/GyrWalk:           "0.0002"
+IMU/AccWalk:           "0.002"
+
+# ── Loop closure ──────────────────────────────────────────────────────────
+Rtabmap/LoopClosureEnabled:    "true"
+Rtabmap/DetectionRate:         "1"
+Mem/STMSize:                   "30"
+Mem/RehearsalSimilarity:       "0.45"
+
+# ── Keyframe rate ─────────────────────────────────────────────────────────
+# Lower thresholds → more keyframes → better map density at speed
+RGBD/LinearUpdate:     "0.005"  # new keyframe every 5 mm
+RGBD/AngularUpdate:    "0.005"  # new keyframe every 0.3°
+
+# ── 2-D occupancy grid ────────────────────────────────────────────────────
+Grid/FromDepth:               "true"
+Grid/3D:                      "false"
+Grid/RayTracing:              "true"
+Grid/MaxObstacleHeight:       "2.0"
+Grid/MinGroundHeight:         "-0.1"
+Grid/CellSize:                "0.05"
+Grid/ClusterRadius:           "0.1"
+Grid/NoiseFilteringRadius:    "0.5"
+Grid/NoiseFilteringMinNeighbors: "5"

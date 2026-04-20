@@ -1,0 +1,28 @@
+<launch>
+
+  <!-- ══════════════════════════════════════════════════════════════════
+       robot_localization EKF — fuse RTAB-Map VO + selected IMU source
+
+       imu_source:=sbg        → imu0 = /imu/data    (SBG, 25 Hz, high quality)
+       imu_source:=realsense  → imu0 = /camera/imu  (D435i BMI055, 200 Hz, lower quality)
+
+       Output: /odometry/filtered  (smooth 6-DOF fused pose, 30 Hz)
+  ══════════════════════════════════════════════════════════════════ -->
+
+  <arg name="imu_source" default="sbg"/>
+
+  <node pkg="robot_localization" type="ekf_localization_node"
+        name="ekf_vio" output="screen" clear_params="true">
+
+    <!-- Base configuration (sensor covariances, frames, process noise) -->
+    <rosparam file="/app/config/ekf_fusion.yaml" command="load"/>
+
+    <!-- Override imu0 topic based on selected source.
+         The rosparam load above sets imu0=/imu/data (sbg default).
+         The param tag below overrides it when realsense is chosen. -->
+    <param name="imu0" value="/imu/data"   if="$(eval arg('imu_source') == 'sbg')"/>
+    <param name="imu0" value="/camera/imu" if="$(eval arg('imu_source') == 'realsense')"/>
+
+  </node>
+
+</launch>
